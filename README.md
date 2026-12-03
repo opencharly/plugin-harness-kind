@@ -62,8 +62,7 @@ my-skill:
 ## Related
 
 - Owning skill: `/charly-internals:plugin` — the plugin/provider model, including
-  the flat `kind` class. This candy carries no `skill:` entity of its own; the gap
-  is tracked in
-  [opencharly/opencharly#291](https://github.com/opencharly/opencharly/issues/291).
-- `/charly-internals:skills` — skill authoring and the marketplace corpus.
+  the flat `kind` class. This candy carries no `skill:` entity of its own.
+- `/charly-internals:guidance` — how a skill is written; `/charly-internals:marketplace`
+  — the corpus.
 - [`opencharly/charly`](https://github.com/opencharly/charly) — the charly CLI.
