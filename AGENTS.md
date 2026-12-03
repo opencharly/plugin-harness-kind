@@ -23,8 +23,8 @@ Canonical files:
 - `/charly-internals:plugin` — the plugin authoring reference: the `plugin:`
   block, the unified Provider model (incl. the flat `kind` class), the per-plugin
   CUE-schema contract, placement. Load before touching the provider or schema.
-- `/charly-internals:skills` — skill authoring and the marketplace corpus the
-  `skill:` entity feeds.
+- `/charly-internals:guidance` — how a skill is written; the `skill:` entity feeds
+  the corpus `/charly-internals:marketplace` generates.
 - `/charly-internals:marketplace` — the corpus generation the `skill:` bodies
   drive.
 - `/charly-internals:git-workflow` — before any git/PR action.
