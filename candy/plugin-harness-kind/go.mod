@@ -4,7 +4,7 @@ go 1.26.8
 
 require (
 	github.com/opencharly/sdk v0.2026341.1038
-	github.com/opencharly/spec v0.2026341.918
+	github.com/opencharly/spec v0.2026341.1451
 )
 
 require (
