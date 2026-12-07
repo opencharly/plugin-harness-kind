@@ -1,11 +1,11 @@
 // Package harnesskind is the importable form of the charly HARNESS-SURFACE kinds: `skill`,
-// `hook`, `marketplace`, and `docs` — first-class entities carrying the marketplace skill
-// corpus, the .claude/hooks/* gate scripts, the marketplace/harness config, and the docs-site
-// generation config into candy config (the plugins→candies migration). A KIND provider
+// `hook`, `marketplace`, and `doc` — first-class entities carrying the marketplace skill
+// corpus, the .claude/hooks/* gate scripts, the marketplace/harness config, and the
+// documentation site's node. A KIND provider
 // dispatches via the pb Invoke(OpLoad) envelope: decode the authored `skill:`/`hook:`/
-// `marketplace:`/`docs:` entity from op.Params into the core spec.Skill/spec.Hook/
-// spec.Marketplace/spec.DocsConfig type and re-marshal as canonical JSON; the host lands it in
-// uf.PluginKinds["skill"]/["hook"]/["marketplace"]/["docs"][<name>] (the FLAT opaque-body
+// `marketplace:`/`doc:` entity from op.Params into the core spec.Skill/spec.Hook/
+// spec.Marketplace/spec.Doc type and re-marshal as canonical JSON; the host lands it in
+// uf.PluginKinds["skill"]/["hook"]/["marketplace"]/["doc"][<name>] (the FLAT opaque-body
 // path — these kinds are Structural:false: they nest no deploy resource members).
 //
 // The values are SELF-CONTAINED (scalars + inline block-scalar content — nothing rich or
@@ -45,7 +45,7 @@ func NewMeta() pb.PluginMetaServer {
 			{Class: "kind", Word: "skill", InputDef: "#SkillInput", Contents: true},
 			{Class: "kind", Word: "hook", InputDef: "#HookInput"},
 			{Class: "kind", Word: "marketplace", InputDef: "#MarketplaceInput"},
-			{Class: "kind", Word: "docs", InputDef: "#DocsInput"},
+			{Class: "kind", Word: "doc", InputDef: "#DocInput"},
 		},
 		schemaFS)
 }
@@ -73,8 +73,8 @@ func (provider) Invoke(_ context.Context, req *pb.InvokeRequest) (*pb.InvokeRepl
 		out = &spec.Hook{}
 	case "marketplace":
 		out = &spec.Marketplace{}
-	case "docs":
-		out = &spec.DocsConfig{}
+	case "doc":
+		out = &spec.Doc{}
 	default:
 		return nil, fmt.Errorf("harness kind: unsupported word %q", req.GetReserved())
 	}

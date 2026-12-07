@@ -1,7 +1,7 @@
 # AGENTS.md — plugin-harness-kind
 
 Standalone plugin repo for the harness-surface kinds (`kind:skill` +
-`kind:hook` + `kind:marketplace` + `kind:docs`). The plugin is a Go module at
+`kind:hook` + `kind:marketplace` + `kind:doc`). The plugin is a Go module at
 `candy/plugin-harness-kind/` (module path
 `github.com/opencharly/plugin-harness-kind/candy/plugin-harness-kind`); the root
 `charly.yml` only declares `discover: candy` so the repo is a project and its
@@ -14,7 +14,7 @@ Canonical files:
 - `candy/plugin-harness-kind/plugin.go` — the provider (`NewProvider()` +
   `NewMeta()`) and the `OpLoad` decode into the core spec types.
 - `candy/plugin-harness-kind/schema/skill.cue` / `hook.cue` / `marketplace.cue` /
-  `docs.cue` — the self-contained `#*Input` schemas.
+  `doc.cue` — the self-contained `#*Input` schemas.
 - `.github/workflows/tag-on-merge.yml` — the CalVer tag at every merge commit.
 - `README.md` — user overview only; never agent guidance.
 

@@ -1,17 +1,18 @@
 plugin-harness-kind:
     candy:
         description: |-
-            The `skill` / `hook` / `marketplace` HARNESS-SURFACE kinds — the plugins→candies
-            migration's first-class entities. A `skill:` node is a sibling top-level entity in a
+            The `skill` / `hook` / `marketplace` / `doc` HARNESS-SURFACE kinds — the entities that
+            carry a candy's harness and documentation inputs. A `skill:` node is a sibling top-level entity in a
             candy's charly.yml carrying the skill's ROUTING metadata (family/owner/triggers) while
             its prose is authored in the FILE the repo owns — `.agents/skills/<name>/SKILL.md` (plus
             `references/<stem>.md`), derived from the node's name and never authored in the node; a
             `hook:` node carries a .claude/hooks/* gate script; a `marketplace:` node
-            carries the single harness/marketplace config (families + settings). All three are
+            carries the single harness/marketplace config (families + settings); a `doc:` node carries
+            a repository's documentation-site node (DESIGN's #Doc). All four are
             FLAT kinds (Structural:false — no deploy members): their self-contained values ride
             op.Params, are validated at load against this plugin's served #SkillInput/#HookInput/
-            #MarketplaceInput schemas (validateAuthoredPluginInput), and fold into
-            uf.PluginKinds["skill"|"hook"|"marketplace"][name] as opaque JSON.
+            #MarketplaceInput/#DocInput schemas (validateAuthoredPluginInput), and fold into
+            uf.PluginKinds["skill"|"hook"|"marketplace"|"doc"][name] as opaque JSON.
 
             COMPILED-IN (in the embedded compiled_plugins:) — the plugin-candy-kind placement,
             because the words must be recognized on every parse (validate/build/deploy) without an
@@ -30,8 +31,9 @@ plugin-harness-kind:
                 - kind:skill
                 - kind:hook
                 - kind:marketplace
+                - kind:doc
         plan:
-            - check: the skill/hook/marketplace harness kinds ship a buildable Go module the host compiles in (default) or serves out-of-process; a `skill:` node parses, validates against #SkillInput, and lands in uf.PluginKinds["skill"] on every candy parse (exercised by check-marketplace / any candy file carrying a skill node)
+            - check: the skill/hook/marketplace/doc harness kinds ship a buildable Go module the host compiles in (default) or serves out-of-process; a `skill:` node parses, validates against #SkillInput, and lands in uf.PluginKinds["skill"] on every candy parse (exercised by check-marketplace / any candy file carrying a skill node)
               id: harness-kind-module-present
               context:
                 - build
