@@ -32,15 +32,13 @@ import (
 //go:embed schema/*.cue
 var schemaFS embed.FS
 
-const calver = "2026.218.1200"
-
 // NewProvider returns the harness-kind provider for in-proc registration or out-of-proc serving.
 func NewProvider() pb.ProviderServer { return &provider{} }
 
 // NewMeta ships the four flat kind capabilities + their served self-contained schemas
 // (fixedMeta.Describe compiles the embedded schemaFS's "schema" dir standalone).
 func NewMeta() pb.PluginMetaServer {
-	return sdk.NewMeta(calver,
+	return sdk.NewMeta(
 		[]sdk.ProvidedCapability{
 			// Contents: kind:skill serves ops.OpContent — the skills a composed candy owns are
 			// installed into the image and labelled (content_skill.go).
