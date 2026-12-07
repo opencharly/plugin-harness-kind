@@ -3,7 +3,7 @@ module github.com/opencharly/plugin-harness-kind/candy/plugin-harness-kind
 go 1.26.8
 
 require (
-	github.com/opencharly/sdk v0.2026341.1038
+	github.com/opencharly/sdk v0.2026341.1353
 	github.com/opencharly/spec v0.2026341.918
 )
 
