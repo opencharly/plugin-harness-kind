@@ -13,8 +13,8 @@
 	projection?:    [...("recipe" | "cli" | "registry" | "candy" | "box" | "plugin" | "landing")]
 	// hand_authored — the hand-written trees of the site, which the generator never writes.
 	hand_authored?: [...(string & !="")]
-	// landing — the document the landing page is projected from.
-	landing?:       string & !=""
+	// landing — the document the landing page is projected from; README.md unless authored.
+	landing?:       *"README.md" | (string & !="")
 })
 
 #DocRepoInput: =~"^([a-z0-9-]+\\.[a-z0-9.-]+/)?[A-Za-z0-9-]+/[A-Za-z0-9_.-]+$" & !~"^github\\.com/"

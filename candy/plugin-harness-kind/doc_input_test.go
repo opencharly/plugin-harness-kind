@@ -20,7 +20,8 @@ func TestDocInput(t *testing.T) {
 		name, body string
 		ok         bool
 	}{
-		{"minimal", `{"description":"d"}`, true},
+		{"minimal: landing omitted, README.md by default", `{"description":"d"}`, true},
+		{"an empty landing", `{"description":"d","landing":""}`, false},
 		{"full", `{"description":"d","release_repo":["opencharly/plugin-gh"],"extra_repo":["example.org/team/repo"],"projection":["cli","registry"],"hand_authored":["dock"],"landing":"README.md"}`, true},
 		{"no description", `{"projection":["cli"]}`, false},
 		{"a sources block", `{"description":"d","sources":{"release_repos":["plugin-gh"]}}`, false},
