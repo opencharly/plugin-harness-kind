@@ -30,6 +30,7 @@ plugin-harness-kind:
                 - kind:skill
                 - kind:hook
                 - kind:marketplace
+                - kind:doc
         plan:
             - check: the skill/hook/marketplace harness kinds ship a buildable Go module the host compiles in (default) or serves out-of-process; a `skill:` node parses, validates against #SkillInput, and lands in uf.PluginKinds["skill"] on every candy parse (exercised by check-marketplace / any candy file carrying a skill node)
               id: harness-kind-module-present

@@ -1,7 +1,7 @@
 # plugin-harness-kind
 
-The `skill` / `hook` / `marketplace` / `docs` **harness-surface kinds** — the
-first-class entities of the plugins→candies migration.
+The `skill` / `hook` / `marketplace` / `doc` **harness-surface kinds** — the
+entities that carry a candy's harness and documentation inputs.
 
 A `skill:` node is a sibling top-level entity in a candy's `charly.yml` carrying
 the skill's ROUTING metadata (`family`/`owner`/`triggers`) while its prose is
@@ -9,8 +9,8 @@ authored in the file the repo owns — `.agents/skills/<name>/SKILL.md` (plus
 `references/<stem>.md`) — the in-line `content:`/`description:` form staying
 accepted until the relocation's final leg; a `hook:` node
 carries a `.claude/hooks/*` gate script; a `marketplace:` node carries the single
-harness/marketplace config (families + settings); a `docs:` node carries the
-docs-site generation config.
+harness/marketplace config (families + settings); a `doc:` node carries a
+repository's documentation-site node (DESIGN's `#Doc`).
 
 ## What it provides
 
@@ -19,12 +19,12 @@ docs-site generation config.
 | `kind:skill` | the `skill:` entity — routing metadata plus the prose file its repo owns |
 | `kind:hook` | the `hook:` entity — a `.claude/hooks/*` gate script |
 | `kind:marketplace` | the `marketplace:` entity — the harness/marketplace config |
-| `kind:docs` | the `docs:` entity — the docs-site generation config |
+| `kind:doc` | the `doc:` entity — the documentation site's node |
 
 All four are **flat kinds** (`Structural:false` — no deploy members): their
 self-contained values ride `op.Params`, are validated at load against this
-plugin's served `#SkillInput` / `#HookInput` / `#MarketplaceInput` / `#DocsInput`
-schemas, and fold into `uf.PluginKinds["skill"|"hook"|"marketplace"|"docs"][name]`
+plugin's served `#SkillInput` / `#HookInput` / `#MarketplaceInput` / `#DocInput`
+schemas, and fold into `uf.PluginKinds["skill"|"hook"|"marketplace"|"doc"][name]`
 as opaque JSON.
 
 The plugin is **compiled-in** — the words must be recognized on every parse
@@ -54,7 +54,7 @@ my-skill:
 
 - `candy/plugin-harness-kind/` — the plugin module: `plugin.go` (the provider +
   `NewProvider()`/`NewMeta()` + the `OpLoad` decode), `schema/skill.cue`,
-  `schema/hook.cue`, `schema/marketplace.cue`, `schema/docs.cue`,
+  `schema/hook.cue`, `schema/marketplace.cue`, `schema/doc.cue`,
   `cmd/serve/main.go`.
 - `charly.yml` — the root project manifest (`discover: candy`).
 - `.github/workflows/tag-on-merge.yml` — the CalVer tag at every merge commit.
