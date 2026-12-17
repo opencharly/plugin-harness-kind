@@ -11,10 +11,14 @@ Canonical files:
 
 - `candy/plugin-harness-kind/charly.yml` — the `plugin-harness-kind:` candy entity
   (`plugin:` block, `plan:` check).
-- `candy/plugin-harness-kind/plugin.go` — the provider (`NewProvider()` +
-  `NewMeta()`) and the `OpLoad` decode into the core spec types.
+- `candy/plugin-harness-kind/plugin.go` — the CharlyServer (`NewServer()`,
+  `NewMeta()`, the typed `resolve` and `validate` rows) decoding each word's body
+  through its contract Go type.
 - `candy/plugin-harness-kind/schema/skill.cue` / `hook.cue` / `marketplace.cue` /
-  `doc.cue` — the self-contained `#*Input` schemas.
+  `doc.cue` — `#SkillInput` / `#HookInput` / `#MarketplaceInput` / `#DocInput`,
+  each importing the definition from `github.com/opencharly/spec/schema`.
+- `candy/plugin-harness-kind/cmd/serve/main.go` — the out-of-process entrypoint
+  (`transport.Main`).
 - `.github/workflows/tag-on-merge.yml` — the CalVer tag at every merge commit.
 - `README.md` — user overview only; never agent guidance.
 
@@ -45,9 +49,13 @@ Canonical files:
   `schema/*.cue` files **together** — the schemas are the served declaration
   surface.
 - Keep the plugin compiled-in: the four kind words must be recognized on every
-  parse without an out-of-process build.
-- All four kinds are FLAT (`Structural:false`) — their values ride `op.Params` and
-  fold into `uf.PluginKinds` as opaque JSON. Do not add deploy members.
+  parse without an out-of-process build; `cmd/serve` serves the same server when
+  the plugin is fetched.
+- The four words' bodies are the contract's typed definitions: never copy a
+  contract shape into `schema/*.cue` — import it (D-SCH-2). The kinds have no
+  deploy members.
+- The module pins the newest sdk and spec releases (D-REF-10); `go test ./...`
+  includes the schema-compose control and the resolve/validate rows.
 
 ## Landing
 
