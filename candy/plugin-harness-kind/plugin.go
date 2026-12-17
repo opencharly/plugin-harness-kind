@@ -1,30 +1,21 @@
-// Package harnesskind is the importable form of the charly HARNESS-SURFACE kinds: `skill`,
-// `hook`, `marketplace`, and `doc` — first-class entities carrying the marketplace skill
-// corpus, the .claude/hooks/* gate scripts, the marketplace/harness config, and the
-// documentation site's node. A KIND provider
-// dispatches via the pb Invoke(OpLoad) envelope: decode the authored `skill:`/`hook:`/
-// `marketplace:`/`doc:` entity from op.Params into the core spec.Skill/spec.Hook/
-// spec.Marketplace/spec.Doc type and re-marshal as canonical JSON; the host lands it in
-// uf.PluginKinds["skill"]/["hook"]/["marketplace"]/["doc"][<name>] (the FLAT opaque-body
-// path — these kinds are Structural:false: they nest no deploy resource members).
-//
-// The values are SELF-CONTAINED (scalars + inline block-scalar content — nothing rich or
-// core-referencing like #Candy/#Vm), so — unlike candy/substrate — they ride op.Params and are
-// validated against this plugin's served self-contained #SkillInput/#HookInput/#MarketplaceInput
-// schema (validateAuthoredPluginInput, the flat-kind load gate). Usable COMPILED-IN
-// (NewProvider()/NewMeta() via plugins_generated.go — the plugin-candy-kind placement, because
-// the words must be recognized on every parse without an out-of-process build) OR served
-// OUT-OF-PROCESS by the cmd/serve shim.
+// Package harnesskind is charly's harness-surface plugin KIND: the kind words `skill`, `hook`,
+// `marketplace` and `doc`, served over the method table. Each word's `resolve` row returns the
+// node's resolved value — its canonical schema document, decoded through the contract's own Go
+// type — and its digest; each word's `validate` row answers `#ValidateOutput` with diagnostics.
+// Usable COMPILED-IN (NewServer via plugins_generated.go) OR served OUT-OF-PROCESS by the
+// cmd/serve shim.
 package harnesskind
 
 import (
 	"context"
 	"embed"
 	"encoding/json"
-	"errors"
 	"fmt"
+	"os"
+	"strings"
 
 	"github.com/opencharly/sdk"
+	"github.com/opencharly/sdk/storekit"
 	pb "github.com/opencharly/spec/proto"
 	"github.com/opencharly/spec/spec"
 )
@@ -32,73 +23,178 @@ import (
 //go:embed schema/*.cue
 var schemaFS embed.FS
 
-// NewProvider returns the harness-kind provider for in-proc registration or out-of-proc serving.
-func NewProvider() pb.ProviderServer { return &provider{} }
-
-// NewMeta ships the four flat kind capabilities + their served self-contained schemas
-// (fixedMeta.Describe compiles the embedded schemaFS's "schema" dir standalone).
-func NewMeta() pb.PluginMetaServer {
-	return sdk.NewMeta(
-		[]sdk.ProvidedCapability{
-			// Contents: kind:skill serves ops.OpContent — the skills a composed candy owns are
-			// installed into the image and labelled (content_skill.go).
-			{Class: "kind", Word: "skill", InputDef: "#SkillInput", Contents: true},
-			{Class: "kind", Word: "hook", InputDef: "#HookInput"},
-			{Class: "kind", Word: "marketplace", InputDef: "#MarketplaceInput"},
-			{Class: "kind", Word: "doc", InputDef: "#DocInput"},
-		},
-		schemaFS)
+// NewMeta returns the shared describe half of this plugin's CharlyServer: its FOUR kind
+// capabilities — each with the contract definition its `plugin_input` gate compiles — and the
+// CUE module that imports those definitions from `github.com/opencharly/spec/schema` (D-SCH-2).
+//
+// The word is not implied by the plugin: a multi-word provider learns it from the call header's
+// registry key (see servedWord), which is why serving four kinds needs a case there and not only
+// a row here.
+func NewMeta() *sdk.Meta {
+	return sdk.NewMeta([]sdk.ProvidedCapability{
+		{Class: "kind", Word: "skill", InputDef: "#SkillInput", Validates: true},
+		{Class: "kind", Word: "hook", InputDef: "#HookInput", Validates: true},
+		{Class: "kind", Word: "marketplace", InputDef: "#MarketplaceInput", Validates: true},
+		{Class: "kind", Word: "doc", InputDef: "#DocInput", Validates: true},
+	}, schemaFS)
 }
 
-type provider struct{ pb.UnimplementedProviderServer }
+// server serves the rows of the `kind` role this plugin provides. sdk.Meta answers `describe`
+// (the capabilities this candy declares and the CUE source that validates each word's input) and
+// embeds pb.UnimplementedCharlyServer, so every row this plugin does not serve refuses loudly
+// instead of panicking.
+type server struct{ *sdk.Meta }
 
-// Invoke handles OpLoad: decode the authored entity into its core spec type and return it
-// re-marshalled as canonical JSON (the host validated it against the served #*Input schema
-// first, via validateAuthoredPluginInput — the load gate).
-func (provider) Invoke(_ context.Context, req *pb.InvokeRequest) (*pb.InvokeReply, error) {
-	if req.GetOp() == sdk.OpContent && req.GetReserved() == "skill" {
-		return invokeSkillContent(req)
+// NewServer is the plugin's CharlyServer: the one constructor a per-plugin cmd/serve passes to
+// transport.Main, and the one a shared charly-lib registry names for this plugin.
+func NewServer() pb.CharlyServer { return server{NewMeta()} }
+
+// Resolve answers the `resolve` row for the words this candy declares. The host sends one node —
+// its identity, its body under the kind's schema with its defaults already applied, and its
+// linked references — plus the call header, whose `key` is the registry key `<role>:<word>` that
+// names which of the four words this call is for.
+//
+// The reply is `{value, digest}` (DESIGN.cue, #ResolveOutput): the node's resolved value is the
+// word's own schema document, canonicalised by round-tripping it through the word's Go type so a
+// key the schema does not carry cannot survive, and the digest is the sha256 content address of
+// the value exactly as it travels. The word decides the Go type, because each word's body has
+// its own fields and decoding one word's body into another's type would silently drop them.
+func (server) Resolve(_ context.Context, in *pb.ResolveInput) (*pb.ResolveOutput, error) {
+	word, err := servedWord(in.GetHeaderJson())
+	if err != nil {
+		return nil, err
 	}
-	if req.GetOp() != sdk.OpLoad {
-		return nil, fmt.Errorf("harness kind %q: unsupported op %q", req.GetReserved(), req.GetOp())
+	var node spec.NodeInput
+	if len(in.GetResolve()) > 0 {
+		if err := json.Unmarshal(in.GetResolve(), &node); err != nil {
+			return nil, fmt.Errorf("%s kind: decode node: %w", word, err)
+		}
 	}
-	if len(req.GetParamsJson()) == 0 {
-		return nil, errors.New("harness kind: load requires a CUE input payload")
+	value, err := resolvedValue(word, node.Body)
+	if err != nil {
+		return nil, err
 	}
-	var out any
-	switch req.GetReserved() {
+	raw, err := json.Marshal(value)
+	if err != nil {
+		return nil, fmt.Errorf("%s kind: marshal resolved value: %w", word, err)
+	}
+	// The value travels inside #ResolveOutput as an opaque object, and the digest is the sha256 of
+	// exactly the bytes it occupies there: encoding/json sorts a map's keys, so the value's own
+	// marshal and its bytes inside the reply are the same.
+	var carried spec.Opaque
+	if err := json.Unmarshal(raw, &carried); err != nil {
+		return nil, fmt.Errorf("%s kind: decode resolved value: %w", word, err)
+	}
+	valueBytes, err := json.Marshal(carried)
+	if err != nil {
+		return nil, fmt.Errorf("%s kind: marshal resolved value: %w", word, err)
+	}
+	digest, err := storekit.DigestOf(valueBytes)
+	if err != nil {
+		return nil, fmt.Errorf("%s kind: digest resolved value: %w", word, err)
+	}
+	out, err := json.Marshal(spec.ResolveOutput{Value: carried, Digest: spec.Digest(digest)})
+	if err != nil {
+		return nil, fmt.Errorf("%s kind: marshal reply: %w", word, err)
+	}
+	return &pb.ResolveOutput{Resolve: out}, nil
+}
+
+// Validate answers the `validate` row for the words this candy declares. The input is #NodeInput
+// and the reply is #ValidateOutput — diagnostics only, the body is never mutated (DESIGN §12.2).
+//
+// No rule DESIGN §12.4 assigns to these four words is expressible from #NodeInput's data alone:
+// D-VAL-27, a skill's derived body exists at the repository root of its owner candy, needs the
+// repository tree core owns (D-LOAD-2), so it is the load stage's check like D-VAL-22 for
+// `source`. This row's own check is the word's typed contract: the body must decode under its
+// word's Go type (spec.Skill, spec.Hook, spec.Marketplace, spec.Doc), and a body that does not
+// is an error diagnostic naming the node and the word.
+func (server) Validate(_ context.Context, in *pb.ValidateInput) (*pb.ValidateOutput, error) {
+	word, err := servedWord(in.GetHeaderJson())
+	if err != nil {
+		return nil, err
+	}
+	var node spec.NodeInput
+	if len(in.GetValidate()) > 0 {
+		if err := json.Unmarshal(in.GetValidate(), &node); err != nil {
+			return nil, fmt.Errorf("%s kind: decode node: %w", word, err)
+		}
+	}
+	var diags []spec.Diagnostic
+	if _, derr := resolvedValue(word, node.Body); derr != nil {
+		diags = append(diags, spec.Diagnostic{
+			Severity: spec.SeverityError,
+			Path:     string(node.Identity),
+			Message:  fmt.Sprintf("%s %q carries no %s body: %v", word, node.Identity, word, derr),
+		})
+	}
+	reply, err := json.Marshal(struct {
+		Diagnostic []spec.Diagnostic `json:"diagnostic"`
+	}{Diagnostic: diags})
+	if err != nil {
+		return nil, fmt.Errorf("%s kind: marshal reply: %w", word, err)
+	}
+	return &pb.ValidateOutput{Validate: reply}, nil
+}
+
+// resolvedValue decodes an authored body into the word's own type and returns it as that type,
+// so the caller marshals the canonical form of the word's schema.
+func resolvedValue(word string, body spec.Opaque) (any, error) {
+	raw, err := json.Marshal(body)
+	if err != nil {
+		return nil, fmt.Errorf("%s kind: marshal body: %w", word, err)
+	}
+	switch word {
 	case "skill":
-		out = &spec.Skill{}
+		return decodeAs[spec.Skill](word, raw)
 	case "hook":
-		out = &spec.Hook{}
+		return decodeAs[spec.Hook](word, raw)
 	case "marketplace":
-		out = &spec.Marketplace{}
+		return decodeAs[spec.Marketplace](word, raw)
 	case "doc":
-		out = &spec.Doc{}
-	default:
-		return nil, fmt.Errorf("harness kind: unsupported word %q", req.GetReserved())
+		return decodeAs[spec.Doc](word, raw)
 	}
-	if err := json.Unmarshal(req.GetParamsJson(), out); err != nil {
-		return nil, fmt.Errorf("harness kind %q: decode entity: %w", req.GetReserved(), err)
-	}
-	res, err := json.Marshal(out)
-	if err != nil {
-		return nil, fmt.Errorf("harness kind %q: marshal entity: %w", req.GetReserved(), err)
-	}
-	return &pb.InvokeReply{ResultJson: res}, nil
+	return nil, fmt.Errorf("harness kind: the call names no word this plugin serves (%q)", word)
 }
 
-// invokeSkillContent decodes the kit's OwnedContentRequest and answers it with kind:skill's owned
-// content (content_skill.go). A request that does not decode is an error: the kit sent a shape this
-// kind does not speak, and answering it with nothing would build an image silently without its skills.
-func invokeSkillContent(req *pb.InvokeRequest) (*pb.InvokeReply, error) {
-	var in spec.OwnedContentRequest
-	if err := json.Unmarshal(req.GetParamsJson(), &in); err != nil {
-		return nil, fmt.Errorf("harness kind \"skill\": decode content request: %w", err)
+// decodeAs is one decode for every word: the words differ ONLY by type, so writing the decode
+// four times invites exactly the drift the parity tests exist to catch. The word is threaded
+// through for the error prefix only.
+func decodeAs[T any](word string, raw []byte) (T, error) {
+	var v T
+	if err := json.Unmarshal(raw, &v); err != nil {
+		return v, fmt.Errorf("%s kind: decode body: %w", word, err)
 	}
-	res, err := json.Marshal(skillContent(in))
-	if err != nil {
-		return nil, fmt.Errorf("harness kind \"skill\": marshal content reply: %w", err)
+	return v, nil
+}
+
+// servedWord reads the call header's registry key and returns its word. The header is JSON on the
+// wire (`{call_id, key, deadline, grace}`); sdk keeps its own decoded copy unexported, so the
+// plugin decodes the bytes it was sent.
+func servedWord(headerJSON []byte) (string, error) {
+	var h struct {
+		Key string `json:"key"`
 	}
-	return &pb.InvokeReply{ResultJson: res}, nil
+	if len(headerJSON) > 0 {
+		if err := json.Unmarshal(headerJSON, &h); err != nil {
+			return "", fmt.Errorf("harness kind: decode call header: %w", err)
+		}
+	}
+	role, word, ok := strings.Cut(h.Key, ":")
+	if !ok || role != "kind" {
+		return "", fmt.Errorf("harness kind: the call's key %q is not a kind key (<role>:<word>)", h.Key)
+	}
+	switch word {
+	case "skill", "hook", "marketplace", "doc":
+		return word, nil
+	}
+	return "", fmt.Errorf("harness kind: the call names no word this plugin serves (header key %q)", h.Key)
+}
+
+// CLIMain is this plugin's command mode: a KIND serves rows over the method-table service and has
+// no command of its own, so it refuses loudly rather than reporting success for work it never
+// did.
+func CLIMain(args []string) int {
+	fmt.Fprintf(os.Stderr, "plugin-harness-kind: no command mode (asked with %v); a kind serves the `resolve` and `validate` rows\n", args)
+	return 2
 }
