@@ -12,6 +12,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"sort"
 	"strings"
 
 	"github.com/opencharly/sdk"
@@ -103,12 +104,16 @@ func (server) Resolve(_ context.Context, in *pb.ResolveInput) (*pb.ResolveOutput
 // Validate answers the `validate` row for the words this candy declares. The input is #NodeInput
 // and the reply is #ValidateOutput — diagnostics only, the body is never mutated (DESIGN §12.2).
 //
-// No rule DESIGN §12.4 assigns to these four words is expressible from #NodeInput's data alone:
-// D-VAL-27, a skill's derived body exists at the repository root of its owner candy, needs the
-// repository tree core owns (D-LOAD-2), so it is the load stage's check like D-VAL-22 for
-// `source`. This row's own check is the word's typed contract: the body must decode under its
-// word's Go type (spec.Skill, spec.Hook, spec.Marketplace, spec.Doc), and a body that does not
-// is an error diagnostic naming the node and the word.
+// This row decodes a #NodeInput, and its checks are the ones that data alone can decide:
+//   - the word's typed contract: the body must decode under its word's Go type (spec.Skill,
+//     spec.Hook, spec.Marketplace, spec.Doc), and a body that does not is an error diagnostic
+//     naming the node and the word;
+//   - D-VAL-28, for a marketplace: each family installs as its own `bundle`, and families that
+//     share one are an error diagnostic naming them.
+//
+// D-VAL-27 and D-VAL-29, both the `skill` kind's, need what a `#ValidateInput` (D-ROLE-8) carries
+// beyond a `#NodeInput`: the repository root of the node's document, the other skill nodes and the
+// stacks. This row checks neither.
 func (server) Validate(_ context.Context, in *pb.ValidateInput) (*pb.ValidateOutput, error) {
 	word, err := servedWord(in.GetHeaderJson())
 	if err != nil {
@@ -121,12 +126,16 @@ func (server) Validate(_ context.Context, in *pb.ValidateInput) (*pb.ValidateOut
 		}
 	}
 	var diags []spec.Diagnostic
-	if _, derr := resolvedValue(word, node.Body); derr != nil {
+	value, derr := resolvedValue(word, node.Body)
+	if derr != nil {
 		diags = append(diags, spec.Diagnostic{
 			Severity: spec.SeverityError,
 			Path:     string(node.Identity),
 			Message:  fmt.Sprintf("%s %q carries no %s body: %v", word, node.Identity, word, derr),
 		})
+	}
+	if m, ok := value.(spec.Marketplace); ok {
+		diags = append(diags, sharedBundles(string(node.Identity), m)...)
 	}
 	reply, err := json.Marshal(struct {
 		Diagnostic []spec.Diagnostic `json:"diagnostic"`
@@ -135,6 +144,34 @@ func (server) Validate(_ context.Context, in *pb.ValidateInput) (*pb.ValidateOut
 		return nil, fmt.Errorf("%s kind: marshal reply: %w", word, err)
 	}
 	return &pb.ValidateOutput{Validate: reply}, nil
+}
+
+// sharedBundles is D-VAL-28: each family of a marketplace installs as its own `bundle`. Two
+// families sharing one would install under one `/<bundle>:` and overwrite each other, so each
+// bundle that more than one family names is an error diagnostic naming those families.
+func sharedBundles(identity string, m spec.Marketplace) []spec.Diagnostic {
+	byBundle := map[string][]string{}
+	for family, f := range m.Family {
+		byBundle[string(f.Bundle)] = append(byBundle[string(f.Bundle)], family)
+	}
+	bundles := make([]string, 0, len(byBundle))
+	for b, fams := range byBundle {
+		if len(fams) > 1 {
+			bundles = append(bundles, b)
+		}
+	}
+	sort.Strings(bundles)
+	diags := make([]spec.Diagnostic, 0, len(bundles))
+	for _, b := range bundles {
+		fams := byBundle[b]
+		sort.Strings(fams)
+		diags = append(diags, spec.Diagnostic{
+			Severity: spec.SeverityError,
+			Path:     identity,
+			Message:  fmt.Sprintf("marketplace %q: families %s all install as bundle %q (D-VAL-28)", identity, strings.Join(fams, ", "), b),
+		})
+	}
+	return diags
 }
 
 // resolvedValue decodes an authored body into the word's own type and returns it as that type,

@@ -4,13 +4,16 @@ The `skill` / `hook` / `marketplace` / `doc` **harness-surface kinds** — the
 plugin KIND serving the four first-party harness and documentation kind words
 over the method table (DESIGN §15).
 
-A `skill:` node carries the skill's routing metadata (`description`, `family`,
-`category`, `trigger`, `agent`, `owner`) while its prose is authored in the file
-the repo owns — `.agents/skills/<name>/SKILL.md` (plus `references/<stem>.md`); a
-`hook:` node carries the event, matcher, mode and language of a
-`.agents/hooks/<name>.<language>` script; a `marketplace:` node carries the
-family map and settings; a `doc:` node carries a repository's documentation-site
-node.
+A `skill:` node carries the skill's `description`, `family`, `category`,
+`trigger`, `agent` and `owner`, and the `location` of the file its repo owns: a
+`SKILL.md` with its `references/<stem>.md` beside it, or an agent definition's
+file. The file's frontmatter `name` is the skill's moniker, the name a harness
+knows it by. A `hook:` node carries the event, matcher and mode of the script at
+its `location`; the node never names the script's language, which is the
+script's own. A `marketplace:` node carries the corpus's caption, imprint,
+keeper, codebase, homepage and license, the family map with each family's
+`bundle`, and the settings. A `doc:` node carries a repository's
+documentation-site node.
 
 ## What it provides
 
@@ -32,7 +35,7 @@ The plugin is **compiled-in** — the words must be recognized on every parse
 (validate/build/deploy) without an out-of-process build — or **fetched** and
 served out-of-process by `cmd/serve` through `transport.Main`, the same server
 in both placements. The `skill` bodies feed the regenerated marketplace corpus;
-`hook` bodies feed the `.agents/hooks/*` emission and settings wiring; the
+`hook` bodies feed the hook emission and settings wiring; the
 `marketplace` body feeds the plugin.json / marketplace.json / profiles.json /
 settings.json generated surface.
 
@@ -44,12 +47,14 @@ Author the kind in a candy's `charly.yml`:
 my-skill:
   skill:
     description: What the skill covers and when to load it.
+    location: .agents/skills/my-skill/SKILL.md
     family: myfamily
     owner: my-plugin
 
 guard-push:
   hook:
     description: Refuses a force-push before it reaches the remote.
+    location: .agents/hooks/guard-push.sh
     event: pre_tool_use
     matcher: Bash
     when: {contains: "git push"}
