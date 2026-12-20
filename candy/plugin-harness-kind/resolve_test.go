@@ -50,9 +50,9 @@ func TestResolveCanonicalisesEachWord(t *testing.T) {
 		wantKey string
 		want    string
 	}{
-		{"skill", map[string]any{"description": "d", "family": "core", "owner": "charly"}, "family", "core"},
-		{"hook", map[string]any{"description": "d", "event": "pre_tool_use", "language": "sh", "wire": true}, "event", "pre_tool_use"},
-		{"marketplace", map[string]any{"description": "d", "family": map[string]any{"core": map[string]any{"category": "development"}}}, "description", "d"},
+		{"skill", map[string]any{"description": "d", "location": ".agents/skills/s/SKILL.md", "family": "core", "owner": "charly"}, "family", "core"},
+		{"hook", map[string]any{"description": "d", "location": ".agents/hooks/g.sh", "event": "pre_tool_use", "wire": true}, "event", "pre_tool_use"},
+		{"marketplace", map[string]any{"description": "d", "caption": "C", "imprint": "c-marketplace", "keeper": "k", "codebase": "o/m", "license": "MIT", "family": map[string]any{"core": map[string]any{"bundle": "c-core", "category": "development"}}}, "description", "d"},
 		{"doc", map[string]any{"description": "d", "projection": []any{"cli"}}, "landing", ""},
 	} {
 		t.Run(tc.word, func(t *testing.T) {
