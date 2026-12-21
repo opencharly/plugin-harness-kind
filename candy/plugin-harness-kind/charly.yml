@@ -8,7 +8,7 @@ plugin-harness-kind:
             spec.Marketplace, spec.Doc) — and its digest; each word's `validate` row answers
             `#ValidateOutput` diagnostics.
 
-            The served schema imports `github.com/opencharly/spec/schema` and restates nothing
+            The plugin's schema imports `github.com/opencharly/spec/schema` and restates nothing
             (D-SCH-2): `#SkillInput`, `#HookInput`, `#MarketplaceInput` and `#DocInput` are the
             contract's `#Skill`, `#Hook`, `#Marketplace` and `#Doc`. A `skill:` node carries the
             skill's description, family, category, trigger, agent and owner, and the `location`
@@ -33,7 +33,7 @@ plugin-harness-kind:
                 - kind:marketplace
                 - kind:doc
         plan:
-            - check: the skill/hook/marketplace/doc harness kinds ship a buildable Go module whose served schema imports the contract and whose typed resolve and validate rows answer each word; it compiles in (default) or serves out-of-process
+            - check: the skill/hook/marketplace/doc harness kinds ship a buildable Go module whose schema imports the contract and whose typed resolve and validate rows answer each word; it compiles in (default) or serves out-of-process
               id: harness-kind-module-present
               context:
                 - build

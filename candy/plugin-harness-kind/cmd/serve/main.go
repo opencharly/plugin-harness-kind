@@ -1,6 +1,5 @@
-// Command serve is the OUT-OF-PROCESS entrypoint for the skill/hook/marketplace/doc harness-kind
-// plugin: a thin shim serving the importable CharlyServer over gRPC (the SAME server compiles
-// INTO charly in-process via plugins_generated.go, its default compiled-in placement).
+// Command serve is the plugin as a process of its own: it serves the plugin's rows of the Charly
+// service on the descriptor core inherits to it (D-PROTO-2).
 package main
 
 import (

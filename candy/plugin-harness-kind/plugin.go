@@ -8,7 +8,6 @@ package harnesskind
 
 import (
 	"context"
-	"embed"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -21,23 +20,16 @@ import (
 	"github.com/opencharly/spec/spec"
 )
 
-//go:embed schema/*.cue
-var schemaFS embed.FS
-
-// NewMeta returns the shared describe half of this plugin's CharlyServer: its FOUR kind
-// capabilities — each with the contract definition its `plugin_input` gate compiles — and the
-// CUE module that imports those definitions from `github.com/opencharly/spec/schema` (D-SCH-2).
-//
-// The word is not implied by the plugin: a multi-word provider learns it from the call header's
-// registry key (see servedWord), which is why serving four kinds needs a case there and not only
-// a row here.
+// NewMeta is what the plugin says about itself: its module and the methods of each of its keys (D-PROTO-5).
 func NewMeta() *sdk.Meta {
-	return sdk.NewMeta([]sdk.ProvidedCapability{
-		{Class: "kind", Word: "skill", InputDef: "#SkillInput", Validates: true},
-		{Class: "kind", Word: "hook", InputDef: "#HookInput", Validates: true},
-		{Class: "kind", Word: "marketplace", InputDef: "#MarketplaceInput", Validates: true},
-		{Class: "kind", Word: "doc", InputDef: "#DocInput", Validates: true},
-	}, schemaFS)
+	d := spec.DescribeOutput{Module: "github.com/opencharly/plugin-harness-kind/candy/plugin-harness-kind"}
+	d.Method.Kind = map[string][]spec.Word{
+		"skill":       {"resolve", "validate"},
+		"hook":        {"resolve", "validate"},
+		"marketplace": {"resolve", "validate"},
+		"doc":         {"resolve", "validate"},
+	}
+	return sdk.NewMeta(d)
 }
 
 // server serves the rows of the `kind` role this plugin provides. sdk.Meta answers `describe`

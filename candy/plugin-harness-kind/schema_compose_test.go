@@ -6,6 +6,7 @@ package harnesskind
 // self-contained fields are refused.
 
 import (
+	"os"
 	"testing"
 
 	"cuelang.org/go/cue"
@@ -16,7 +17,7 @@ import (
 
 func TestServedSchemaImportsTheContract(t *testing.T) {
 	ctx := cuecontext.New()
-	schema, err := schemacompose.ServedSchema(ctx, schemaFS, "schema")
+	schema, err := schemacompose.ServedSchema(ctx, os.DirFS("."), "schema")
 	if err != nil {
 		t.Fatalf("compose the served schema: %v", err)
 	}
@@ -33,7 +34,7 @@ func TestServedSchemaImportsTheContract(t *testing.T) {
 		"#DocInput":         `{projection: ["cli"]}`,
 	}
 	// A body that lacks a field the contract requires is refused, and a hook names no language
-	// (DESIGN §15, D-KIND-6): the served definitions are the contract's own.
+	// (DESIGN §15, D-KIND-6): its definitions are the contract's own.
 	refuseMore := map[string][]string{
 		"#SkillInput": {`{description: "d", family: "core", owner: "charly"}`},
 		"#HookInput": {
