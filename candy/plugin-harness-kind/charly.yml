@@ -1,30 +1,10 @@
 plugin-harness-kind:
     candy:
         description: |-
-            The `skill` / `hook` / `marketplace` / `doc` HARNESS-SURFACE kinds — the plugin KIND for
-            the four first-party harness and documentation kind words (DESIGN §15), served over the
-            method table. Each word's `resolve` row returns the node's resolved value — its canonical
-            schema document, decoded through the contract's own Go type (spec.Skill, spec.Hook,
-            spec.Marketplace, spec.Doc) — and its digest; each word's `validate` row answers
-            `#ValidateOutput` diagnostics.
-
-            The served schema imports `github.com/opencharly/spec/schema` and restates nothing
-            (D-SCH-2): `#SkillInput`, `#HookInput`, `#MarketplaceInput` and `#DocInput` are the
-            contract's `#Skill`, `#Hook`, `#Marketplace` and `#Doc`. A `skill:` node carries the
-            skill's description, family, category, trigger, agent and owner, and the `location`
-            of its file, whose frontmatter `name` is its moniker; a `hook:` node carries the
-            event, matcher and mode of the script at its `location`; a `marketplace:` node carries
-            the corpus's caption, imprint, keeper, codebase, homepage and license, the family map
-            with each family's bundle, and the settings; a `doc:` node carries a repository's
-            documentation-site node.
-
-            COMPILED-IN (in the embedded compiled_plugins:) — the plugin-candy-kind placement,
-            because the words must be recognized on every parse (validate/build/deploy) without an
-            out-of-process build — or fetched and served out-of-process through `cmd/serve`'s
-            `transport.Main`, with the same server, schema and rows in both placements (D-PROTO-3).
-            The `skill` bodies feed the regenerated marketplace corpus; `hook` bodies feed the
-            hook emission and settings wiring; the `marketplace` body feeds the
-            plugin.json / marketplace.json / profiles.json / settings.json generated surface.
+            The kinds `skill`, `hook`, `marketplace` and `doc`: the skills and hooks a repository
+            gives the harnesses, the marketplace that publishes them, and a repository's part of
+            the documentation site. Validation finds a skill without its file, two skills with one
+            name, and two families of a marketplace with one bundle.
         plugin:
             source: github.com/opencharly/plugin-harness-kind/candy/plugin-harness-kind
             providers:
@@ -32,9 +12,3 @@ plugin-harness-kind:
                 - kind:hook
                 - kind:marketplace
                 - kind:doc
-        plan:
-            - check: the skill/hook/marketplace/doc harness kinds ship a buildable Go module whose served schema imports the contract and whose typed resolve and validate rows answer each word; it compiles in (default) or serves out-of-process
-              id: harness-kind-module-present
-              context:
-                - build
-              command: "true"

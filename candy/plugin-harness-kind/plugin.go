@@ -1,9 +1,10 @@
-// Package harnesskind is charly's harness-surface plugin KIND: the kind words `skill`, `hook`,
-// `marketplace` and `doc`, served over the method table. Each word's `resolve` row returns the
-// node's resolved value — its canonical schema document, decoded through the contract's own Go
-// type — and its digest; each word's `validate` row answers `#ValidateOutput` with diagnostics.
-// Usable COMPILED-IN (NewServer via plugins_generated.go) OR served OUT-OF-PROCESS by the
-// cmd/serve shim.
+// Package harnesskind serves the kinds `skill`, `hook`, `marketplace` and `doc`. `resolve` answers a
+// node's body as its resolved value, and `validate` checks the rules a schema cannot express:
+// D-VAL-27 and D-VAL-29 for a skill, D-VAL-28 for a marketplace.
+//
+// One server serves them in both places a plugin runs: core calls NewServer in its own process for
+// the copy its binary carries, and cmd/serve starts the same server as a process of its own
+// (D-CORE-4, D-PROTO-3).
 package harnesskind
 
 import (
@@ -12,8 +13,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"sort"
 	"strings"
+	"sync"
 
 	"github.com/opencharly/sdk"
 	"github.com/opencharly/sdk/storekit"
@@ -21,217 +22,132 @@ import (
 	"github.com/opencharly/spec/spec"
 )
 
-//go:embed schema/*.cue
+// module is the Go module that serves the plugin.
+const module = "github.com/opencharly/plugin-harness-kind/candy/plugin-harness-kind"
+
+// definition names the body of each kind in schema/ (D-SCH-10).
+var definition = map[string]string{"skill": "#Skill", "hook": "#Hook", "marketplace": "#Marketplace", "doc": "#Doc"}
+
+//go:embed schema cue.mod
 var schemaFS embed.FS
 
-// NewMeta returns the shared describe half of this plugin's CharlyServer: its FOUR kind
-// capabilities — each with the contract definition its `plugin_input` gate compiles — and the
-// CUE module that imports those definitions from `github.com/opencharly/spec/schema` (D-SCH-2).
-//
-// The word is not implied by the plugin: a multi-word provider learns it from the call header's
-// registry key (see servedWord), which is why serving four kinds needs a case there and not only
-// a row here.
+// composed is the plugin's schema. Calls that run at once share it: a CUE value never changes.
+var composed = sync.OnceValues(func() (*sdk.SchemaValidator, error) { return sdk.NewSchemaValidator(schemaFS, "schema") })
+
+// NewMeta is the plugin's `describe` answer: its module and the methods of its four keys (D-PROTO-5).
 func NewMeta() *sdk.Meta {
-	return sdk.NewMeta([]sdk.ProvidedCapability{
-		{Class: "kind", Word: "skill", InputDef: "#SkillInput", Validates: true},
-		{Class: "kind", Word: "hook", InputDef: "#HookInput", Validates: true},
-		{Class: "kind", Word: "marketplace", InputDef: "#MarketplaceInput", Validates: true},
-		{Class: "kind", Word: "doc", InputDef: "#DocInput", Validates: true},
-	}, schemaFS)
+	d := spec.DescribeOutput{Module: module}
+	d.Method.Kind = map[string][]spec.Word{}
+	for word := range definition {
+		d.Method.Kind[word] = []spec.Word{"resolve", "validate"}
+	}
+	return sdk.NewMeta(d)
 }
 
-// server serves the rows of the `kind` role this plugin provides. sdk.Meta answers `describe`
-// (the capabilities this candy declares and the CUE source that validates each word's input) and
-// embeds pb.UnimplementedCharlyServer, so every row this plugin does not serve refuses loudly
-// instead of panicking.
+// server answers `describe` through sdk.Meta, which refuses every method the plugin does not serve.
 type server struct{ *sdk.Meta }
 
-// NewServer is the plugin's CharlyServer: the one constructor a per-plugin cmd/serve passes to
-// transport.Main, and the one a shared charly-lib registry names for this plugin.
+// NewServer is the plugin's method-table server.
 func NewServer() pb.CharlyServer { return server{NewMeta()} }
 
-// Resolve answers the `resolve` row for the words this candy declares. The host sends one node —
-// its identity, its body under the kind's schema with its defaults already applied, and its
-// linked references — plus the call header, whose `key` is the registry key `<role>:<word>` that
-// names which of the four words this call is for.
-//
-// The reply is `{value, digest}` (DESIGN.cue, #ResolveOutput): the node's resolved value is the
-// word's own schema document, canonicalised by round-tripping it through the word's Go type so a
-// key the schema does not carry cannot survive, and the digest is the sha256 content address of
-// the value exactly as it travels. The word decides the Go type, because each word's body has
-// its own fields and decoding one word's body into another's type would silently drop them.
+// CLIMain refuses: a kind has no command line.
+func CLIMain(args []string) int {
+	fmt.Fprintf(os.Stderr, "plugin-harness-kind: a kind has no command line (asked with %q)\n", args)
+	return 2
+}
+
+// Resolve answers the node's body, linked and with its defaults, as its value, and the digest of that value.
 func (server) Resolve(_ context.Context, in *pb.ResolveInput) (*pb.ResolveOutput, error) {
-	word, err := servedWord(in.GetHeaderJson())
-	if err != nil {
-		return nil, err
-	}
 	var node spec.NodeInput
-	if len(in.GetResolve()) > 0 {
-		if err := json.Unmarshal(in.GetResolve(), &node); err != nil {
-			return nil, fmt.Errorf("%s kind: decode node: %w", word, err)
-		}
-	}
-	value, err := resolvedValue(word, node.Body)
+	call, _, err := receive(in.GetHeaderJson(), "#NodeInput", in.GetResolve(), &node, &node.Body)
 	if err != nil {
-		return nil, err
+		return &pb.ResolveOutput{ErrorJson: invalid(err, node.Identity), CallId: call}, nil
 	}
-	raw, err := json.Marshal(value)
+	value, err := json.Marshal(node.Body)
 	if err != nil {
-		return nil, fmt.Errorf("%s kind: marshal resolved value: %w", word, err)
+		return nil, fmt.Errorf("encode the value of %s: %w", node.Identity, err)
 	}
-	// The value travels inside #ResolveOutput as an opaque object, and the digest is the sha256 of
-	// exactly the bytes it occupies there: encoding/json sorts a map's keys, so the value's own
-	// marshal and its bytes inside the reply are the same.
-	var carried spec.Opaque
-	if err := json.Unmarshal(raw, &carried); err != nil {
-		return nil, fmt.Errorf("%s kind: decode resolved value: %w", word, err)
-	}
-	valueBytes, err := json.Marshal(carried)
+	digest, err := storekit.DigestOf(value)
 	if err != nil {
-		return nil, fmt.Errorf("%s kind: marshal resolved value: %w", word, err)
+		return nil, fmt.Errorf("digest the value of %s: %w", node.Identity, err)
 	}
-	digest, err := storekit.DigestOf(valueBytes)
+	out, err := json.Marshal(spec.ResolveOutput{Value: node.Body, Digest: spec.Digest(digest)})
 	if err != nil {
-		return nil, fmt.Errorf("%s kind: digest resolved value: %w", word, err)
+		return nil, fmt.Errorf("encode the answer for %s: %w", node.Identity, err)
 	}
-	out, err := json.Marshal(spec.ResolveOutput{Value: carried, Digest: spec.Digest(digest)})
-	if err != nil {
-		return nil, fmt.Errorf("%s kind: marshal reply: %w", word, err)
-	}
-	return &pb.ResolveOutput{Resolve: out}, nil
+	return &pb.ResolveOutput{Resolve: out, CallId: call}, nil
 }
 
-// Validate answers the `validate` row for the words this candy declares. The input is #NodeInput
-// and the reply is #ValidateOutput — diagnostics only, the body is never mutated (DESIGN §12.2).
-//
-// This row decodes a #NodeInput, and its checks are the ones that data alone can decide:
-//   - the word's typed contract: the body must decode under its word's Go type (spec.Skill,
-//     spec.Hook, spec.Marketplace, spec.Doc), and a body that does not is an error diagnostic
-//     naming the node and the word;
-//   - D-VAL-28, for a marketplace: each family installs as its own `bundle`, and families that
-//     share one are an error diagnostic naming them.
-//
-// D-VAL-27 and D-VAL-29, both the `skill` kind's, need what a `#ValidateInput` (D-ROLE-8) carries
-// beyond a `#NodeInput`: the repository root of the node's document, the other skill nodes and the
-// stacks. This row checks neither.
+// Validate answers a diagnostic for each rule the node breaks (D-ROLE-8).
 func (server) Validate(_ context.Context, in *pb.ValidateInput) (*pb.ValidateOutput, error) {
-	word, err := servedWord(in.GetHeaderJson())
+	var node spec.ValidateInput
+	call, word, err := receive(in.GetHeaderJson(), "#ValidateInput", in.GetValidate(), &node, &node.Body)
 	if err != nil {
-		return nil, err
+		return &pb.ValidateOutput{ErrorJson: invalid(err, node.Identity), CallId: call}, nil
 	}
-	var node spec.NodeInput
-	if len(in.GetValidate()) > 0 {
-		if err := json.Unmarshal(in.GetValidate(), &node); err != nil {
-			return nil, fmt.Errorf("%s kind: decode node: %w", word, err)
-		}
-	}
-	var diags []spec.Diagnostic
-	value, derr := resolvedValue(word, node.Body)
-	if derr != nil {
-		diags = append(diags, spec.Diagnostic{
-			Severity: spec.SeverityError,
-			Path:     string(node.Identity),
-			Message:  fmt.Sprintf("%s %q carries no %s body: %v", word, node.Identity, word, derr),
-		})
-	}
-	if m, ok := value.(spec.Marketplace); ok {
-		diags = append(diags, sharedBundles(string(node.Identity), m)...)
-	}
-	reply, err := json.Marshal(struct {
-		Diagnostic []spec.Diagnostic `json:"diagnostic"`
-	}{Diagnostic: diags})
-	if err != nil {
-		return nil, fmt.Errorf("%s kind: marshal reply: %w", word, err)
-	}
-	return &pb.ValidateOutput{Validate: reply}, nil
-}
-
-// sharedBundles is D-VAL-28: each family of a marketplace installs as its own `bundle`. Two
-// families sharing one would install under one `/<bundle>:` and overwrite each other, so each
-// bundle that more than one family names is an error diagnostic naming those families.
-func sharedBundles(identity string, m spec.Marketplace) []spec.Diagnostic {
-	byBundle := map[string][]string{}
-	for family, f := range m.Family {
-		byBundle[string(f.Bundle)] = append(byBundle[string(f.Bundle)], family)
-	}
-	bundles := make([]string, 0, len(byBundle))
-	for b, fams := range byBundle {
-		if len(fams) > 1 {
-			bundles = append(bundles, b)
-		}
-	}
-	sort.Strings(bundles)
-	diags := make([]spec.Diagnostic, 0, len(bundles))
-	for _, b := range bundles {
-		fams := byBundle[b]
-		sort.Strings(fams)
-		diags = append(diags, spec.Diagnostic{
-			Severity: spec.SeverityError,
-			Path:     identity,
-			Message:  fmt.Sprintf("marketplace %q: families %s all install as bundle %q (D-VAL-28)", identity, strings.Join(fams, ", "), b),
-		})
-	}
-	return diags
-}
-
-// resolvedValue decodes an authored body into the word's own type and returns it as that type,
-// so the caller marshals the canonical form of the word's schema.
-func resolvedValue(word string, body spec.Opaque) (any, error) {
-	raw, err := json.Marshal(body)
-	if err != nil {
-		return nil, fmt.Errorf("%s kind: marshal body: %w", word, err)
-	}
+	var broken []string
 	switch word {
 	case "skill":
-		return decodeAs[spec.Skill](word, raw)
-	case "hook":
-		return decodeAs[spec.Hook](word, raw)
+		broken, err = skillRules(node)
 	case "marketplace":
-		return decodeAs[spec.Marketplace](word, raw)
-	case "doc":
-		return decodeAs[spec.Doc](word, raw)
+		broken, err = bundleRule(node)
 	}
-	return nil, fmt.Errorf("harness kind: the call names no word this plugin serves (%q)", word)
+	if err != nil {
+		return &pb.ValidateOutput{ErrorJson: invalid(err, node.Identity), CallId: call}, nil
+	}
+	answer := spec.ValidateOutput{Diagnostic: []spec.Diagnostic{}}
+	for _, message := range broken {
+		answer.Diagnostic = append(answer.Diagnostic, spec.Diagnostic{Severity: spec.SeverityError, Path: string(node.Identity), Message: message})
+	}
+	out, err := json.Marshal(answer)
+	if err != nil {
+		return nil, fmt.Errorf("encode the diagnostics of %s: %w", node.Identity, err)
+	}
+	return &pb.ValidateOutput{Validate: out, CallId: call}, nil
 }
 
-// decodeAs is one decode for every word: the words differ ONLY by type, so writing the decode
-// four times invites exactly the drift the parity tests exist to catch. The word is threaded
-// through for the error prefix only.
-func decodeAs[T any](word string, raw []byte) (T, error) {
-	var v T
-	if err := json.Unmarshal(raw, &v); err != nil {
-		return v, fmt.Errorf("%s kind: decode body: %w", word, err)
+// receive reads one call: its header, its input under the contract's definition, and the node's body
+// under the definition of the kind the header names (D-PROTO-6). A field of the input it does not know
+// is one a later contract added (D-PLUG-9). It answers the call's id and the word.
+func receive(headerJSON []byte, input string, payload []byte, node any, body *spec.Opaque) (call, word string, err error) {
+	var header spec.CallHeader
+	if err := json.Unmarshal(headerJSON, &header); err != nil {
+		return "", "", fmt.Errorf("#CallHeader: %w", err)
 	}
-	return v, nil
+	call = string(header.CallID)
+	word, ok := strings.CutPrefix(string(header.Key), "kind:")
+	if !ok || definition[word] == "" {
+		return call, "", fmt.Errorf("the key %q is not a kind this plugin serves", header.Key)
+	}
+	if err := json.Unmarshal(payload, node); err != nil {
+		return call, word, fmt.Errorf("%s: %w", input, err)
+	}
+	if err := sdk.ValidateGenerated(input, node); err != nil {
+		return call, word, err
+	}
+	return call, word, validBody(word, *body)
 }
 
-// servedWord reads the call header's registry key and returns its word. The header is JSON on the
-// wire (`{call_id, key, deadline, grace}`); sdk keeps its own decoded copy unexported, so the
-// plugin decodes the bytes it was sent.
-func servedWord(headerJSON []byte) (string, error) {
-	var h struct {
-		Key string `json:"key"`
+// validBody holds a body to the definition of its kind.
+func validBody(word string, body spec.Opaque) error {
+	schema, err := composed()
+	if err != nil {
+		return err
 	}
-	if len(headerJSON) > 0 {
-		if err := json.Unmarshal(headerJSON, &h); err != nil {
-			return "", fmt.Errorf("harness kind: decode call header: %w", err)
-		}
-	}
-	role, word, ok := strings.Cut(h.Key, ":")
-	if !ok || role != "kind" {
-		return "", fmt.Errorf("harness kind: the call's key %q is not a kind key (<role>:<word>)", h.Key)
-	}
-	switch word {
-	case "skill", "hook", "marketplace", "doc":
-		return word, nil
-	}
-	return "", fmt.Errorf("harness kind: the call names no word this plugin serves (header key %q)", h.Key)
+	return schema.Validate(definition[word], body)
 }
 
-// CLIMain is this plugin's command mode: a KIND serves rows over the method-table service and has
-// no command of its own, so it refuses loudly rather than reporting success for work it never
-// did.
-func CLIMain(args []string) int {
-	fmt.Fprintf(os.Stderr, "plugin-harness-kind: no command mode (asked with %v); a kind serves the `resolve` and `validate` rows\n", args)
-	return 2
+// decode reads a body into its kind's Go type.
+func decode(body spec.Opaque, into any) error {
+	raw, err := json.Marshal(body)
+	if err != nil {
+		return err
+	}
+	return json.Unmarshal(raw, into)
+}
+
+// invalid is the error of a message this plugin cannot take (D-PROTO-7).
+func invalid(err error, identity spec.Ref) []byte {
+	raw, _ := json.Marshal(spec.Error{Code: "invalid", Message: spec.Text(err.Error()), Identity: identity})
+	return raw
 }

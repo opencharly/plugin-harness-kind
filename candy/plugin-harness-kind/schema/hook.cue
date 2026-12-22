@@ -1,12 +1,24 @@
 package schema
 
-// hook.cue — the `hook:` kind's authored body IS the contract's #Hook (DESIGN §15).
-//
-// The definition has one home (D-SCH-2, D-PAT-2): this package imports the `spec` module and
-// restates nothing. The hook's script is the file at the node's `location`, emitted as it stands:
-// the node never names the script's language, which is the file's own (DESIGN §15).
-
 import "github.com/opencharly/spec/schema"
 
-// #HookInput — the `hook:` node's body, under the contract's own definition.
-#HookInput: schema.#Hook
+// #Hook — a script a harness runs on an event.
+#Hook: {
+	description!: schema.#Text
+	location!:    schema.#RelPath  // D-KIND-6: the repository-relative path of the hook's script
+	event!:       or(_hookEventWord)
+	matcher?:     schema.#Text
+	when?:        schema.#Matcher  // the extra settings.json condition the emitted hook carries
+	mode?:        schema.#FileMode // the mode of the file the hook is emitted as
+	wire:         *true | bool     // false emits the script without wiring it into the harness's settings: an auxiliary script
+}
+
+_hookEvent: [schema.#Word]: schema.#NativeRow
+_hookEvent: {
+	session_start:      {native: "SessionStart"}
+	user_prompt_submit: {native: "UserPromptSubmit"}
+	pre_tool_use:       {native: "PreToolUse"}
+	post_tool_use:      {native: "PostToolUse"}
+	stop:               {native: "Stop"}
+}
+_hookEventWord: [for w, _ in _hookEvent {w}]

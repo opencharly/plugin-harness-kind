@@ -1,12 +1,12 @@
-package schema
-
-// skill.cue — the `skill:` kind's authored body IS the contract's #Skill (DESIGN §15).
+// The kinds `skill`, `hook`, `marketplace` and `doc`: the body of each node (D-SCH-10). What another
+// module uses too is spec's; the rest is defined here.
 //
-// The definition has one home (D-SCH-2, D-PAT-2): this package imports the `spec` module and
-// restates nothing, so a field the contract adds, renames or retires reaches this gate the
-// moment the plugin's module pin moves — there is no copy to keep in step.
+// params/cue_types_gen.go is generated from this package; schema_test.go holds the two together.
+
+package schema
 
 import "github.com/opencharly/spec/schema"
 
-// #SkillInput — the `skill:` node's body, under the contract's own definition.
-#SkillInput: schema.#Skill
+// #Skill — a skill or, with `agent:`, an agent definition. Its text is the file at `location` and never
+// stands in the node, and its moniker is that file's frontmatter `name` (D-KIND-6).
+#Skill: {schema.#SkillFields...}

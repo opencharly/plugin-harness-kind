@@ -1,55 +1,32 @@
 # plugin-harness-kind
 
-The `skill` / `hook` / `marketplace` / `doc` **harness-surface kinds** — the
-plugin KIND serving the four first-party harness and documentation kind words
-over the method table (DESIGN §15).
-
-A `skill:` node carries the skill's `description`, `family`, `category`,
-`trigger`, `agent` and `owner`, and the `location` of the file its repo owns: a
-`SKILL.md` with its `references/<stem>.md` beside it, or an agent definition's
-file. The file's frontmatter `name` is the skill's moniker, the name a harness
-knows it by. A `hook:` node carries the event, matcher and mode of the script at
-its `location`; the node never names the script's language, which is the
-script's own. A `marketplace:` node carries the corpus's caption, imprint,
-keeper, codebase, homepage and license, the family map with each family's
-`bundle`, and the settings. A `doc:` node carries a repository's
-documentation-site node.
+The kinds `skill`, `hook`, `marketplace` and `doc`: the skills and hooks a repository gives the
+harnesses, the marketplace that publishes them, and a repository's part of the documentation site.
 
 ## What it provides
 
-| Capability | Surface |
-|---|---|
-| `kind:skill` | the `skill:` entity (DESIGN's `#Skill`) |
-| `kind:hook` | the `hook:` entity (DESIGN's `#Hook`) |
-| `kind:marketplace` | the `marketplace:` entity (DESIGN's `#Marketplace`) |
-| `kind:doc` | the `doc:` entity (DESIGN's `#Doc`) |
+- `kind:skill` — a skill, or an agent definition: the file it stands in, its family, its triggers and
+  the candy it belongs to.
+- `kind:hook` — a script a harness runs on an event.
+- `kind:marketplace` — a corpus of skills and hooks: who publishes it, and its families, each
+  installed as its own bundle.
+- `kind:doc` — what the documentation site takes from a repository.
 
-Each word's `resolve` row returns the node's resolved value — its canonical
-schema document, decoded through the contract's own Go type — and its digest;
-each word's `validate` row answers `#ValidateOutput` diagnostics. The served
-schema imports `github.com/opencharly/spec/schema` and restates nothing: the
-`#SkillInput` / `#HookInput` / `#MarketplaceInput` / `#DocInput` definitions
-are the contract's `#Skill` / `#Hook` / `#Marketplace` / `#Doc`.
+Validation also finds what the fields alone cannot show, and each of these is an error: a skill of a
+composed candy without its file, two skills with one name in a stack or in a family, and two families
+with one bundle.
 
-The plugin is **compiled-in** — the words must be recognized on every parse
-(validate/build/deploy) without an out-of-process build — or **fetched** and
-served out-of-process by `cmd/serve` through `transport.Main`, the same server
-in both placements. The `skill` bodies feed the regenerated marketplace corpus;
-`hook` bodies feed the hook emission and settings wiring; the
-`marketplace` body feeds the plugin.json / marketplace.json / profiles.json /
-settings.json generated surface.
+## Use it
 
-## How to use it
-
-Author the kind in a candy's `charly.yml`:
+The kinds are built into charly, so a repository's `charly.yml` names them directly:
 
 ```yaml
 my-skill:
   skill:
     description: What the skill covers and when to load it.
     location: .agents/skills/my-skill/SKILL.md
-    family: myfamily
-    owner: my-plugin
+    family: core
+    owner: my-candy
 
 guard-push:
   hook:
@@ -57,23 +34,18 @@ guard-push:
     location: .agents/hooks/guard-push.sh
     event: pre_tool_use
     matcher: Bash
-    when: {contains: "git push"}
-    mode: "0755"
+    when: {contains: git push}
 ```
 
-## Layout
+`charly box validate`, run in the repository's root, checks them. The name of a skill, for a harness and
+for these checks, is `name` in the frontmatter of its file.
 
-- `candy/plugin-harness-kind/` — the plugin module: `plugin.go` (`NewServer()`,
-  `NewMeta()`, the typed `resolve` and `validate` rows), `schema/skill.cue`,
-  `schema/hook.cue`, `schema/marketplace.cue`, `schema/doc.cue` (the contract
-  imports), `cmd/serve/main.go` (the out-of-process shim).
-- `charly.yml` — the root project manifest (`discover: candy`).
-- `.github/workflows/tag-on-merge.yml` — the CalVer tag at every merge commit.
+Full reference: https://opencharly.ai/reference/plugin/github-com-opencharly-plugin-harness-kind/plugin-harness-kind/
 
-## Related
+## OpenCharly
 
-- Owning skill: `/charly-internals:plugin` — the plugin/provider model, including
-  the flat `kind` class. This candy carries no `skill:` entity of its own.
-- `/charly-internals:guidance` — how a skill is written; `/charly-internals:marketplace`
-  — the corpus.
-- [`opencharly/charly`](https://github.com/opencharly/charly) — the charly CLI.
+**The hive coding tool for you and your agents.**
+
+- Documentation: https://opencharly.ai
+- Development happens in the [opencharly/opencharly](https://github.com/opencharly/opencharly) umbrella: its README is the development setup, its `AGENTS.md` is the rulebook.
+- Issues: file them in this repository, through the org issue form.
