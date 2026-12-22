@@ -105,7 +105,8 @@ type ServerAlt struct {
 }
 
 // #Skill — a skill or, with `agent:`, an agent definition. Its text is the file at `location` and never
-// stands in the node, and its moniker is that file's frontmatter `name` (D-KIND-6).
+// stands in the node. Its moniker is that file's frontmatter `name` (D-KIND-6), and `location` ends in it:
+// `<moniker>/SKILL.md`, or `<moniker>.md` for an agent definition (D-VAL-27).
 type Skill struct {
 	Description spec.Text `yaml:"description,omitempty" json:"description"`
 

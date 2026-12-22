@@ -12,9 +12,14 @@ harnesses, the marketplace that publishes them, and a repository's part of the d
   installed as its own bundle.
 - `kind:doc` — what the documentation site takes from a repository.
 
-Validation also finds what the fields alone cannot show, and each of these is an error: a skill of a
-composed candy without its file, two skills with one name in a stack or in a family, and two families
-with one bundle.
+Validation also finds what the fields alone cannot show, and each of these is an error:
+
+- a skill whose location does not end in its name: `<name>/SKILL.md`, or `<name>.md` for an agent
+  definition. The name is `name` in the frontmatter of the file;
+- a skill of a candy that a stack composes, when the skill's file is missing, or when the `references/`
+  directory beside that file holds anything but `.md` files;
+- two skills with one name, when a stack composes the candies of both or when both are in one `family`;
+- two families of a marketplace with one bundle.
 
 ## Use it
 
@@ -26,7 +31,14 @@ my-skill:
     description: What the skill covers and when to load it.
     location: .agents/skills/my-skill/SKILL.md
     family: core
-    owner: my-candy
+    owner: my-candy     # the candy the skill belongs to
+
+my-reviewer:            # with `agent:`, an agent definition
+  skill:
+    description: What the agent does and when to start it.
+    location: .agents/agents/my-reviewer.md
+    family: core
+    agent: {}
 
 guard-push:
   hook:
@@ -37,8 +49,7 @@ guard-push:
     when: {contains: git push}
 ```
 
-`charly box validate`, run in the repository's root, checks them. The name of a skill, for a harness and
-for these checks, is `name` in the frontmatter of its file.
+`charly box validate`, run in the repository's root, checks them.
 
 Full reference: https://opencharly.ai/reference/plugin/github-com-opencharly-plugin-harness-kind/plugin-harness-kind/
 

@@ -6,7 +6,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/opencharly/plugin-harness-kind/candy/plugin-harness-kind/params"
+	"github.com/opencharly/plugin-harness-kind/params"
 	"github.com/opencharly/spec/spec"
 )
 

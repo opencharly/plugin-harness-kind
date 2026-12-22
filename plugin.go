@@ -18,12 +18,13 @@ import (
 
 	"github.com/opencharly/sdk"
 	"github.com/opencharly/sdk/storekit"
+	"github.com/opencharly/spec/callerror"
 	pb "github.com/opencharly/spec/proto"
 	"github.com/opencharly/spec/spec"
 )
 
 // module is the Go module that serves the plugin.
-const module = "github.com/opencharly/plugin-harness-kind/candy/plugin-harness-kind"
+const module = "github.com/opencharly/plugin-harness-kind"
 
 // definition names the body of each kind in schema/ (D-SCH-10).
 var definition = map[string]string{"skill": "#Skill", "hook": "#Hook", "marketplace": "#Marketplace", "doc": "#Doc"}
@@ -61,19 +62,19 @@ func (server) Resolve(_ context.Context, in *pb.ResolveInput) (*pb.ResolveOutput
 	var node spec.NodeInput
 	call, _, err := receive(in.GetHeaderJson(), "#NodeInput", in.GetResolve(), &node, &node.Body)
 	if err != nil {
-		return &pb.ResolveOutput{ErrorJson: invalid(err, node.Identity), CallId: call}, nil
+		return nil, invalid(err, node.Identity)
 	}
 	value, err := json.Marshal(node.Body)
 	if err != nil {
-		return nil, fmt.Errorf("encode the value of %s: %w", node.Identity, err)
+		return nil, callerror.Errorf("internal", "encode the value of %s: %v", node.Identity, err)
 	}
 	digest, err := storekit.DigestOf(value)
 	if err != nil {
-		return nil, fmt.Errorf("digest the value of %s: %w", node.Identity, err)
+		return nil, callerror.Errorf("internal", "digest the value of %s: %v", node.Identity, err)
 	}
 	out, err := json.Marshal(spec.ResolveOutput{Value: node.Body, Digest: spec.Digest(digest)})
 	if err != nil {
-		return nil, fmt.Errorf("encode the answer for %s: %w", node.Identity, err)
+		return nil, callerror.Errorf("internal", "encode the answer for %s: %v", node.Identity, err)
 	}
 	return &pb.ResolveOutput{Resolve: out, CallId: call}, nil
 }
@@ -83,7 +84,7 @@ func (server) Validate(_ context.Context, in *pb.ValidateInput) (*pb.ValidateOut
 	var node spec.ValidateInput
 	call, word, err := receive(in.GetHeaderJson(), "#ValidateInput", in.GetValidate(), &node, &node.Body)
 	if err != nil {
-		return &pb.ValidateOutput{ErrorJson: invalid(err, node.Identity), CallId: call}, nil
+		return nil, invalid(err, node.Identity)
 	}
 	var broken []string
 	switch word {
@@ -93,7 +94,7 @@ func (server) Validate(_ context.Context, in *pb.ValidateInput) (*pb.ValidateOut
 		broken, err = bundleRule(node)
 	}
 	if err != nil {
-		return &pb.ValidateOutput{ErrorJson: invalid(err, node.Identity), CallId: call}, nil
+		return nil, invalid(err, node.Identity)
 	}
 	answer := spec.ValidateOutput{Diagnostic: []spec.Diagnostic{}}
 	for _, message := range broken {
@@ -101,7 +102,7 @@ func (server) Validate(_ context.Context, in *pb.ValidateInput) (*pb.ValidateOut
 	}
 	out, err := json.Marshal(answer)
 	if err != nil {
-		return nil, fmt.Errorf("encode the diagnostics of %s: %w", node.Identity, err)
+		return nil, callerror.Errorf("internal", "encode the diagnostics of %s: %v", node.Identity, err)
 	}
 	return &pb.ValidateOutput{Validate: out, CallId: call}, nil
 }
@@ -115,12 +116,12 @@ func receive(headerJSON []byte, input string, payload []byte, node any, body *sp
 		return "", "", fmt.Errorf("#CallHeader: %w", err)
 	}
 	call = string(header.CallID)
+	if err := json.Unmarshal(payload, node); err != nil {
+		return call, "", fmt.Errorf("%s: %w", input, err)
+	}
 	word, ok := strings.CutPrefix(string(header.Key), "kind:")
 	if !ok || definition[word] == "" {
 		return call, "", fmt.Errorf("the key %q is not a kind this plugin serves", header.Key)
-	}
-	if err := json.Unmarshal(payload, node); err != nil {
-		return call, word, fmt.Errorf("%s: %w", input, err)
 	}
 	if err := sdk.ValidateGenerated(input, node); err != nil {
 		return call, word, err
@@ -146,8 +147,7 @@ func decode(body spec.Opaque, into any) error {
 	return json.Unmarshal(raw, into)
 }
 
-// invalid is the error of a message this plugin cannot take (D-PROTO-7).
-func invalid(err error, identity spec.Ref) []byte {
-	raw, _ := json.Marshal(spec.Error{Code: "invalid", Message: spec.Text(err.Error()), Identity: identity})
-	return raw
+// invalid is the error a call ends with whose message this plugin cannot take (D-PROTO-7).
+func invalid(err error, identity spec.Ref) error {
+	return &callerror.Error{Said: spec.Error{Code: "invalid", Message: spec.Text(err.Error()), Identity: identity}}
 }
