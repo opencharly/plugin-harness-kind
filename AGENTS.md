@@ -1,69 +1,43 @@
-# AGENTS.md — plugin-harness-kind
+# plugin-harness-kind — agent rules
 
-Standalone plugin repo for the harness-surface kinds (`kind:skill` +
-`kind:hook` + `kind:marketplace` + `kind:doc`). The plugin is a Go module at
-`candy/plugin-harness-kind/` (module path
-`github.com/opencharly/plugin-harness-kind/candy/plugin-harness-kind`); the root
-`charly.yml` only declares `discover: candy` so the repo is a project and its
-candy is scanned.
+> The org rulebook is the umbrella [`AGENTS.md`](https://github.com/opencharly/opencharly/blob/main/AGENTS.md)
+> (opencharly/opencharly). It governs this repo. This file adds the rules only this repo has; read
+> the org rulebook first. The D-numbers are rows of the umbrella's
+> [`DESIGN.md`](https://github.com/opencharly/opencharly/blob/main/DESIGN.md).
 
-Canonical files:
+## C0 for this repo
 
-- `candy/plugin-harness-kind/charly.yml` — the `plugin-harness-kind:` candy entity
-  (`plugin:` block, `plan:` check).
-- `candy/plugin-harness-kind/plugin.go` — the CharlyServer (`NewServer()`,
-  `NewMeta()`, the typed `resolve` and `validate` rows) decoding each word's body
-  through its contract Go type.
-- `candy/plugin-harness-kind/schema/skill.cue` / `hook.cue` / `marketplace.cue` /
-  `doc.cue` — `#SkillInput` / `#HookInput` / `#MarketplaceInput` / `#DocInput`,
-  each importing the definition from `github.com/opencharly/spec/schema`.
-- `candy/plugin-harness-kind/cmd/serve/main.go` — the out-of-process entrypoint
-  (`transport.Main`).
-- `.github/workflows/tag-on-merge.yml` — the CalVer tag at every merge commit.
-- `README.md` — user overview only; never agent guidance.
+- `/charly-internals:plugin` — before any change to a kind or the manifest.
+- `/charly-internals:go` — before any change to Go code or to `schema/*.cue`.
+- `/charly-internals:marketplace` — before a change to what a skill, a hook or a marketplace says: the
+  corpus is generated from them.
 
-## Load these skills first (R0)
+## The schema is the one source of a body
 
-- `/charly-internals:plugin` — the plugin authoring reference: the `plugin:`
-  block, the unified Provider model (incl. the flat `kind` class), the per-plugin
-  CUE-schema contract, placement. Load before touching the provider or schema.
-- `/charly-internals:guidance` — how a skill is written; the `skill:` entity feeds
-  the corpus `/charly-internals:marketplace` generates.
-- `/charly-internals:marketplace` — the corpus generation the `skill:` bodies
-  drive.
-- `/charly-internals:git-workflow` — before any git/PR action.
+*Enforces: C4 (D-SCH-3, D-SCH-11).* **When:** you add, change or remove a field of a kind. **Do:** in
+`candy/plugin-harness-kind/`, edit the kind's file in `schema/`, take a shape another module uses too
+from `spec`, and run `go test ./params -update`, which writes `params/cue_types_gen.go`. **Done
+when:** the same test passes without `-update`. *Detail:* `/charly-internals:go`.
 
-## Build / validate / test
+## A rule over several nodes reads what core gives
 
-- `go build ./...` in `candy/plugin-harness-kind/` — compile the plugin module.
-- `go test ./...` in `candy/plugin-harness-kind/` — the plugin's Go tests.
-- `charly box validate` at the repo root — the structural check (the candy +
-  `plugin:` block, CUE schema).
-- The merge gate is the **org-wide** `charly/pr-validator` (required check
-  `validate / validate`, defined in `opencharly/.github`); this repo has **no**
-  per-repo candy gate.
+*Enforces: C3 (D-ROLE-8).* **When:** you add or change a rule that needs more than the node's own body.
+**Do:** take the other nodes, the stacks and the repository roots from the input of `validate`, and
+read only files below those roots: core has already read the project, and the plugin may be a process
+with an empty environment. **Done when:** a test asks a plugin process started with `plugintest`, once
+with the rule kept and once with it broken. *Detail:* `/charly-internals:plugin`.
 
-## Modify this repo
+## The gate
 
-- Edit the `plugin-harness-kind:` candy entity, the Go source, and the four
-  `schema/*.cue` files **together** — the schemas are the served declaration
-  surface.
-- Keep the plugin compiled-in: the four kind words must be recognized on every
-  parse without an out-of-process build; `cmd/serve` serves the same server when
-  the plugin is fetched.
-- The four words' bodies are the contract's typed definitions: never copy a
-  contract shape into `schema/*.cue` — import it (D-SCH-2). The kinds have no
-  deploy members.
-- The module pins the newest sdk and spec releases (D-REF-10); `go test ./...`
-  includes the schema-compose control and the resolve/validate rows.
+Before a push, run the commands of every class the change has. The Go commands run in
+`candy/plugin-harness-kind/`, and `charly box validate` runs in this repository's root.
 
-## Landing
+| Change class | Command |
+|---|---|
+| Go code or the schema | `go vet ./...`, `golangci-lint run ./...`, `go test -race ./...` |
+| A `charly.yml`, the plugin's manifest among them | `charly box validate` |
 
-- PR-only. Every change lands through a pull request; the org-required
-  `charly/pr-validator` validates the diff and body and arms native auto-merge on
-  PASS. Direct pushes to `main` are blocked.
-- History is `git log`: one squash commit per PR, whose message is the PR title and
-  body, at its CalVer tag.
-- The authoritative rulebook is the umbrella `AGENTS.md` in
-  `opencharly/opencharly` and `charly/AGENTS.md` in the charly repo. Do not
-  restate its rules here.
+## Where things are documented
+
+- `README.md` — what the four kinds are and how a repository uses them.
+- `candy/plugin-harness-kind/schema/` — the body of each kind.

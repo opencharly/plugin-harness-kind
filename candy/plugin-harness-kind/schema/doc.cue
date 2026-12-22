@@ -1,12 +1,17 @@
 package schema
 
-// doc.cue — the `doc:` kind's authored body IS the contract's #Doc (DESIGN §15).
-//
-// The definition has one home (D-SCH-2, D-PAT-2): this package imports the `spec` module and
-// restates nothing, so a field the contract adds, renames or retires reaches this gate the
-// moment the plugin's module pin moves.
-
+import "list"
 import "github.com/opencharly/spec/schema"
 
-// #DocInput — the `doc:` node's body, under the contract's own definition.
-#DocInput: schema.#Doc
+// #Doc — a repository's part of the documentation site.
+#Doc: {
+	description!:   schema.#Text
+	release_repo?:  schema.#RepoSet
+	extra_repo?:    schema.#RepoSet
+	projection:     *_docProjectionWord | [...or(_docProjectionWord)] & list.UniqueItems()
+	hand_authored?: schema.#TextSet
+	landing:        *"README.md" | schema.#Text
+}
+
+_docProjection:     {recipe: {}, cli: {}, registry: {}, candy: {}, box: {}, plugin: {}, landing: {}}
+_docProjectionWord: [for w, _ in _docProjection {w}]

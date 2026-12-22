@@ -4,8 +4,8 @@ go 1.27.5
 
 require (
 	cuelang.org/go v0.18.0
-	github.com/opencharly/sdk v0.2026355.1624
-	github.com/opencharly/spec v0.2026355.1534
+	github.com/opencharly/sdk v0.2026356.439
+	github.com/opencharly/spec v0.2026356.908
 )
 
 require (
