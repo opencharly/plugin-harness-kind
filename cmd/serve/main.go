@@ -3,8 +3,8 @@
 package main
 
 import (
-	harnesskind "github.com/opencharly/plugin-harness-kind/candy/plugin-harness-kind"
+	harnesskind "github.com/opencharly/plugin-harness-kind"
 	"github.com/opencharly/spec/transport"
 )
 
-func main() { transport.Main(harnesskind.NewServer(), harnesskind.CLIMain) }
+func main() { transport.Serve(harnesskind.NewServer()) }

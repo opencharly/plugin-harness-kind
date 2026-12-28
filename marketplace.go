@@ -1,19 +1,25 @@
 package harnesskind
 
 import (
+	"context"
+	"encoding/json"
 	"fmt"
 	"maps"
 	"slices"
 	"strings"
 
-	"github.com/opencharly/plugin-harness-kind/candy/plugin-harness-kind/params"
+	"github.com/opencharly/plugin-harness-kind/params"
 	"github.com/opencharly/spec/spec"
 )
 
 // bundleRule is D-VAL-28: each family of a marketplace installs as its own bundle.
-func bundleRule(node spec.ValidateInput) ([]string, error) {
+func bundleRule(_ context.Context, node spec.ValidateInput) ([]string, error) {
+	raw, err := json.Marshal(node.Body)
+	if err != nil {
+		return nil, err
+	}
 	var m params.Marketplace
-	if err := decode(node.Body, &m); err != nil {
+	if err := json.Unmarshal(raw, &m); err != nil {
 		return nil, err
 	}
 	families := map[spec.Name][]string{}

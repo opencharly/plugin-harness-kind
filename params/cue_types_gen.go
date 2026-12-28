@@ -6,38 +6,6 @@ import (
 	"github.com/opencharly/spec/spec"
 )
 
-// #Doc — a repository's part of the documentation site.
-type Doc struct {
-	Description spec.Text `yaml:"description,omitempty" json:"description"`
-
-	Release_repo spec.RepoSet `yaml:"release_repo,omitempty" json:"release_repo,omitempty"`
-
-	Extra_repo spec.RepoSet `yaml:"extra_repo,omitempty" json:"extra_repo,omitempty"`
-
-	Projection []any/* CUE closed list */ `yaml:"projection,omitempty" json:"projection"`
-
-	Hand_authored spec.TextSet `yaml:"hand_authored,omitempty" json:"hand_authored,omitempty"`
-
-	Landing spec.Text `yaml:"landing,omitempty" json:"landing"`
-}
-
-// #Hook — a script a harness runs on an event.
-type Hook struct {
-	Description spec.Text `yaml:"description,omitempty" json:"description"`
-
-	Location spec.RelPath `yaml:"location,omitempty" json:"location"`
-
-	Event string `yaml:"event,omitempty" json:"event"`
-
-	Matcher spec.Text `yaml:"matcher,omitempty" json:"matcher,omitempty"`
-
-	When spec.Matcher `yaml:"when,omitempty" json:"when,omitempty"`
-
-	Mode spec.FileMode `yaml:"mode,omitempty" json:"mode,omitempty"`
-
-	Wire bool `yaml:"wire,omitempty" json:"wire"`
-}
-
 // #Marketplace — a corpus of skills and hooks as the harnesses' installers see it.
 type Marketplace struct {
 	Description spec.Text `yaml:"description,omitempty" json:"description"`
@@ -64,7 +32,7 @@ type MarketplaceFamily struct {
 
 	Caption spec.Text `yaml:"caption,omitempty" json:"caption,omitempty"`
 
-	Category spec.SkillCategoryWord `yaml:"category,omitempty" json:"category"`
+	Category spec.SkillCategoryWord `yaml:"category,omitempty" json:"category,omitempty"`
 
 	Mcp_server map[string]McpServerRow `yaml:"mcp_server,omitempty" json:"mcp_server,omitempty"`
 
@@ -102,22 +70,4 @@ type ServerAlt struct {
 	Argv struct {
 		Argv []spec.Text `yaml:"argv,omitempty" json:"argv"`
 	} `yaml:"argv,omitempty" json:"argv"`
-}
-
-// #Skill — a skill or, with `agent:`, an agent definition. Its text is the file at `location` and never
-// stands in the node, and its moniker is that file's frontmatter `name` (D-KIND-6).
-type Skill struct {
-	Description spec.Text `yaml:"description,omitempty" json:"description"`
-
-	Location spec.RelPath `yaml:"location,omitempty" json:"location"`
-
-	Family spec.Name `yaml:"family,omitempty" json:"family"`
-
-	Category spec.SkillCategoryWord `yaml:"category,omitempty" json:"category"`
-
-	Trigger spec.TextSet `yaml:"trigger,omitempty" json:"trigger,omitempty"`
-
-	Agent spec.SkillAgent `yaml:"agent,omitempty" json:"agent,omitempty"`
-
-	Owner spec.Name `yaml:"owner,omitempty" json:"owner,omitempty"`
 }

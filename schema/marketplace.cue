@@ -1,3 +1,8 @@
+// The kind `marketplace`: the body of its node (D-SCH-10). What another module uses too is spec's; the
+// rest is defined here.
+//
+// params/cue_types_gen.go is generated from this package; params/params_test.go holds the two together.
+
 package schema
 
 import "list"

@@ -1,15 +1,15 @@
-module github.com/opencharly/plugin-harness-kind/candy/plugin-harness-kind
+module github.com/opencharly/plugin-harness-kind
 
 go 1.27.5
 
 require (
-	cuelang.org/go v0.18.0
-	github.com/opencharly/sdk v0.2026356.439
-	github.com/opencharly/spec v0.2026356.957
+	github.com/opencharly/sdk v0.2026361.943
+	github.com/opencharly/spec v0.2026361.2057
 )
 
 require (
 	cuelabs.dev/go/oci/ociregistry v0.0.0-20261026160121-545c0455168d // indirect
+	cuelang.org/go v0.18.0 // indirect
 	github.com/alecthomas/kong v1.17.0 // indirect
 	github.com/cockroachdb/apd/v3 v3.2.4-0.20261022180432-e9c7a71a8579 // indirect
 	github.com/emicklei/proto v1.14.3 // indirect
