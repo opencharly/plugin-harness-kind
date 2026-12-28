@@ -8,7 +8,7 @@ The kind `marketplace`: the skills and hooks that a repository publishes for the
   program an agent runs in, installs each family as its own bundle. A skill names its family itself, in
   its own entry.
 
-`charly box validate` refuses two families that name the same bundle.
+`charly box validate` refuses two families that name the same bundle, and the error names the families that share it.
 
 ## Use it
 
