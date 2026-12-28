@@ -7,4 +7,4 @@ import (
 	"github.com/opencharly/spec/transport"
 )
 
-func main() { transport.Main(harnesskind.NewServer(), harnesskind.CLIMain) }
+func main() { transport.Serve(harnesskind.NewServer()) }

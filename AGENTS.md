@@ -7,27 +7,18 @@
 
 ## C0 for this repo
 
-- `/charly-internals:plugin` — before any change to a kind or the manifest.
+- `/charly-internals:plugin` — before any change to the kind or the manifest.
 - `/charly-internals:go` — before any change to Go code or to `schema/*.cue`.
-- `/charly-internals:marketplace` — before a change to what a skill, a hook or a marketplace says: the
-  corpus is generated from them.
+- `/charly-internals:marketplace` — before a change to what a marketplace says: the corpus is
+  generated from it.
 
 ## The schema is the one source of a body
 
-*Enforces: C4 (D-SCH-3, D-SCH-11).* **When:** you add, change or remove a field of a kind. **Do:** edit
-the kind's file in `schema/`, take a shape another module uses too from `spec`, and run
+*Enforces: C4 (D-SCH-3, D-SCH-11).* **When:** you add, change or remove a field of the kind. **Do:** edit
+`schema/marketplace.cue`, cite `schema.#Name` for a shape that `spec` defines, and run
 `go test ./params -update`, which writes `params/cue_types_gen.go`. **Done
-when:** the same test passes without `-update`. *Detail:* `/charly-internals:go`.
-
-## A rule over several nodes reads what core gives
-
-*Enforces: C3 (D-ROLE-8, D-PROTO-13).* **When:** you add or change a rule that needs more than the node's
-own body. **Do:** take the other nodes and the stacks from the input of `validate`, and open only files of
-the node it validates, below its `repo_root`: core has already read the project, and no directory of
-another node is given. Of another node's body, read only the fields the rule needs and hold each value
-to its own definition in `spec` (`#Name` for a family): that node may come from another release of this
-plugin. **Done when:** a test calls `validate` on a plugin process started with `plugintest`, once with
-input that keeps the rule and once with input that breaks it. *Detail:* `/charly-internals:plugin`.
+when:** `TestTheSchemaTakesAMarketplaceAndNothingElse` has a case for the change, and `go test ./...` passes
+without `-update`. *Detail:* `/charly-internals:go`.
 
 ## The gate
 
@@ -40,5 +31,5 @@ Before a push, run the commands of every class the change has, in this repositor
 
 ## Where things are documented
 
-- `README.md` — what the four kinds are and how a repository uses them.
-- `schema/` — the body of each kind.
+- `README.md` — what the kind is and how a repository uses it.
+- `schema/` — the body of the kind.

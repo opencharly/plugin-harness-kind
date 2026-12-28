@@ -2,10 +2,8 @@ repo: opencharly/plugin-harness-kind
 
 plugin-harness-kind:
     description: |-
-        The kinds `skill`, `hook`, `marketplace` and `doc`: the skills and hooks a repository
-        gives the harnesses, the marketplace that publishes them, and a repository's part of
-        the documentation site. Validation also compares a skill with its file, skills with
-        each other, and the families of a marketplace.
+        The kind `marketplace`: the skills and hooks a repository publishes for the harnesses.
+        Validation also checks that no two of its families install as one bundle.
     module: github.com/opencharly/plugin-harness-kind
     provide:
-        kind: {skill: {}, hook: {}, marketplace: {}, doc: {}}
+        kind: {marketplace: {}}
