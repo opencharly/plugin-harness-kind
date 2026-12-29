@@ -24,7 +24,7 @@ type Marketplace struct {
 
 	Family map[string]MarketplaceFamily `yaml:"family,omitempty" json:"family"`
 
-	Settings MarketplaceSettings `yaml:"settings,omitempty" json:"settings,omitempty"`
+	Settings MarketplaceSettings `yaml:"settings,omitempty" json:"settings,omitempty,omitzero"`
 }
 
 type MarketplaceFamily struct {
